@@ -138,7 +138,10 @@ function getArticles(docsDir: string): Article[] {
 function getPublicationDates(): Map<string, Date> {
   const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf-8' }).trim()
   if (git(['rev-parse', '--is-shallow-repository']) === 'true') {
-    throw new Error('生成订阅需要完整 Git 历史，请先运行 git fetch --unshallow')
+    const revision = git(['rev-parse', 'HEAD'])
+    execFileSync('git', ['fetch', '--unshallow', 'https://github.com/binbin1213/weekly.git', revision], {
+      stdio: 'inherit'
+    })
   }
 
   const history = git(['log', '--reverse', '--diff-filter=A', '--format=@%aI', '--name-only',

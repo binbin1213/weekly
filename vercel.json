@@ -4,5 +4,5 @@
       "SITE_URL": "https://weekly-flax.vercel.app"
     }
   },
-  "buildCommand": "if [ \"$(git rev-parse --is-shallow-repository)\" = true ]; then git fetch --unshallow || exit 1; fi; npm run build"
+  "buildCommand": "npm run build"
 }
