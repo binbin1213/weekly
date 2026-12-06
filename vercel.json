@@ -3,5 +3,6 @@
     "env": {
       "SITE_URL": "https://weekly-flax.vercel.app"
     }
-  }
+  },
+  "buildCommand": "npm run build"
 }

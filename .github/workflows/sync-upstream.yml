@@ -12,45 +12,33 @@ on:
   # 允许手动触发（需要立即同步时使用）
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-master
+
 jobs:
   sync:
     runs-on: ubuntu-latest
-    
     steps:
-      - name: 检出代码
+      - name: 检出 master
         uses: actions/checkout@v4
         with:
+          ref: master
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
-      
-      - name: 配置 Git
+
+      - name: 同步上游
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-      
-      - name: 添加上游仓库
-        run: |
-          git remote add upstream https://github.com/ruanyf/weekly.git || true
-          git fetch upstream
-      
-      - name: 合并上游更新
-        run: |
-          git merge upstream/master --no-edit --allow-unrelated-histories -X theirs || {
-            echo "⚠️ 合并失败，重试一次"
-            git reset --hard origin/master
-            git merge upstream/master --no-edit --allow-unrelated-histories -X theirs
-          }
-      
-      - name: 推送更新
-        run: |
-          git push origin master || {
-            echo "推送失败，可能没有新的更新"
-            exit 0
-          }
-      
-      - name: 通知结果
-        if: success()
-        run: |
-          echo "✅ 成功同步上游仓库更新"
-          echo "时间: $(date '+%Y-%m-%d %H:%M:%S')"
+          git fetch https://github.com/ruanyf/weekly.git master
 
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo '上游没有新的提交'
+            exit 0
+          fi
+
+          git merge FETCH_HEAD --no-edit -X theirs
+          git push origin HEAD:master
+          echo '已同步上游更新'

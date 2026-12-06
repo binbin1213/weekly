@@ -115,7 +115,7 @@ https://your-username.github.io/weekly/
 
 #### 3. 配置构建
 
-- **Build command**: `npm run build && npm run generate-rss`
+- **Build command**: `npm run build`
 - **Build output directory**: `.vitepress/dist`
 - **Root directory**: `/`（默认）
 
@@ -144,7 +144,7 @@ https://your-username.github.io/weekly/
 
 #### 2. 配置构建
 
-- **Build command**: `npm run build && npm run generate-rss`
+- **Build command**: `npm run build`
 - **Publish directory**: `.vitepress/dist`
 
 #### 3. 部署
@@ -222,7 +222,7 @@ env:
 
 确保：
 1. `SITE_URL` 环境变量已设置
-2. 构建命令包含 `npm run generate-rss`
+2. 构建命令为 `npm run build`，且检出包含完整 Git 历史
 3. RSS 文件在 `.vitepress/dist/` 目录中
 
 ### Q: 图片不显示？
