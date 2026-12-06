@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vitepress dev",
-    "build": "npm run update-index && vitepress build",
+    "build": "npm run update-index && vitepress build && npm run generate-rss",
     "preview": "vitepress preview",
     "generate-rss": "tsx scripts/generate-rss.ts",
     "generate-sidebar": "tsx scripts/generate-sidebar.ts",

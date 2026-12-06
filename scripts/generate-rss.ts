@@ -1,7 +1,9 @@
+import { execFileSync } from 'node:child_process'
 import { Feed } from 'feed'
 import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
+import { siteUrl } from './site-url'
 
 interface Article {
   title: string
@@ -16,7 +18,6 @@ interface Article {
  * 生成 RSS Feed
  */
 async function generateRSS() {
-  const siteUrl = process.env.SITE_URL || 'https://your-domain.com'
   const docsDir = path.resolve(process.cwd(), 'docs')
   const outputPath = path.resolve(process.cwd(), '.vitepress/dist/feed.xml')
 
@@ -27,8 +28,8 @@ async function generateRSS() {
     id: siteUrl,
     link: siteUrl,
     language: 'zh-CN',
-    image: `${siteUrl}/logo-144.png`,
-    favicon: `${siteUrl}/favicon.ico`,
+    image: `${siteUrl}/logo.png`,
+    favicon: `${siteUrl}/favicon-32.png`,
     copyright: '原作者：阮一峰',
     updated: new Date(),
     generator: 'Feed for Node.js',
@@ -43,12 +44,9 @@ async function generateRSS() {
     }
   })
 
-  // 获取所有文章
-  const articles = await getArticles(docsDir)
+  // 获取最新 20 期
+  const latestArticles = getArticles(docsDir)
   
-  // 只取最新的 20 篇文章
-  const latestArticles = articles.slice(0, 20)
-
   // 添加文章到 Feed
   latestArticles.forEach(article => {
     feed.addItem({
@@ -82,78 +80,79 @@ async function generateRSS() {
 }
 
 /**
- * 获取所有文章
+ * 获取最新 20 期
  */
-async function getArticles(docsDir: string): Promise<Article[]> {
+function getArticles(docsDir: string): Article[] {
   const files = fs.readdirSync(docsDir)
   const issueFiles = files
-    .filter(file => file.startsWith('issue-') && file.endsWith('.md'))
+    .filter(file => /^issue-\d+\.md$/.test(file))
     .sort((a, b) => {
       const numA = parseInt(a.match(/issue-(\d+)\.md/)?.[1] || '0')
       const numB = parseInt(b.match(/issue-(\d+)\.md/)?.[1] || '0')
       return numB - numA // 降序排列
     })
+    .slice(0, 20)
 
+  const dates = getPublicationDates()
   const articles: Article[] = []
-  const siteUrl = process.env.SITE_URL || 'https://your-domain.com'
 
   for (const file of issueFiles) {
     const filePath = path.join(docsDir, file)
     const issueNumber = parseInt(file.match(/issue-(\d+)\.md/)?.[1] || '0')
     
-    try {
-      const fileContent = fs.readFileSync(filePath, 'utf-8')
-      const { data, content } = matter(fileContent)
-      
-      // 提取标题
-      let title = `第 ${issueNumber} 期`
-      const titleMatch = content.match(/^#\s+(.+)$/m)
-      if (titleMatch) {
-        title = titleMatch[1].trim()
-      }
+    const fileContent = fs.readFileSync(filePath, 'utf-8')
+    const { content } = matter(fileContent)
 
-      // 提取描述（取第一段内容）
-      const paragraphs = content
-        .split('\n\n')
-        .filter(p => p.trim() && !p.startsWith('#') && !p.startsWith('!'))
-      const description = paragraphs[0]?.substring(0, 200) || title
-
-      // 获取文章日期
-      const date = getArticleDate(issueNumber, filePath)
-
-      articles.push({
-        title,
-        link: `${siteUrl}/docs/issue-${issueNumber}`,
-        description: description.replace(/[*_`]/g, ''),
-        content: convertMarkdownToHtml(content),
-        date,
-        issueNumber
-      })
-    } catch (error) {
-      console.error(`处理文件 ${file} 时出错:`, error)
+    // 提取标题
+    let title = `第 ${issueNumber} 期`
+    const titleMatch = content.match(/^#\s+(.+)$/m)
+    if (titleMatch) {
+      title = titleMatch[1].trim()
     }
+
+    // 提取描述（取第一段内容）
+    const paragraphs = content
+      .split('\n\n')
+      .filter(p => p.trim() && !p.startsWith('#') && !p.startsWith('!'))
+    const description = paragraphs[0]?.substring(0, 200) || title
+
+    // 获取文章日期
+    const date = dates.get(`docs/${file}`)
+    if (!date) {
+      throw new Error(`无法从 Git 历史查到 ${file} 的发布日期`)
+    }
+
+    articles.push({
+      title,
+      link: `${siteUrl}/docs/issue-${issueNumber}`,
+      description: description.replace(/[*_`]/g, ''),
+      content: convertMarkdownToHtml(content),
+      date,
+      issueNumber
+    })
   }
 
   return articles
 }
 
-/**
- * 根据期号推断发布日期
- */
-function getArticleDate(issueNumber: number, filePath: string): Date {
-  // 尝试从文件的修改时间获取
-  try {
-    const stats = fs.statSync(filePath)
-    return stats.mtime
-  } catch {
-    // 如果失败，根据期号估算日期
-    // 第1期发布于 2018-04-20，之后每周一期
-    const firstIssueDate = new Date('2018-04-20')
-    const weeksSinceFirst = issueNumber - 1
-    const date = new Date(firstIssueDate)
-    date.setDate(date.getDate() + weeksSinceFirst * 7)
-    return date
+function getPublicationDates(): Map<string, Date> {
+  const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf-8' }).trim()
+  if (git(['rev-parse', '--is-shallow-repository']) === 'true') {
+    throw new Error('生成订阅需要完整 Git 历史，请先运行 git fetch --unshallow')
   }
+
+  const history = git(['log', '--reverse', '--diff-filter=A', '--format=@%aI', '--name-only',
+    '--', 'docs/issue-*.md'])
+  const dates = new Map<string, Date>()
+  let date: Date | undefined
+  for (const line of history.split('\n')) {
+    if (line.startsWith('@')) {
+      date = new Date(line.slice(1))
+    } else if (line && date && !dates.has(line)) {
+      dates.set(line, date)
+    }
+  }
+  return dates
 }
 
 /**
@@ -167,12 +166,12 @@ function convertMarkdownToHtml(markdown: string): string {
   html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>')
   html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>')
   
-  // 转换链接
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
-  
   // 转换图片
   html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" />')
   
+  // 转换链接
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+
   // 转换粗体
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
   
@@ -187,5 +186,8 @@ function convertMarkdownToHtml(markdown: string): string {
 }
 
 // 运行脚本
-generateRSS().catch(console.error)
+generateRSS().catch(error => {
+  console.error(error)
+  process.exitCode = 1
+})
 

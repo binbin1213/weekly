@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import { siteUrl } from '../scripts/site-url'
 import { generateSidebar } from './theme/sidebar'
 import { getLatestIssueNumber } from '../scripts/get-latest-issue'
 
@@ -10,6 +11,7 @@ export default defineConfig({
   title: '科技爱好者周刊',
   description: '记录每周值得分享的科技内容，周五发布',
   lang: 'zh-CN',
+  srcExclude: ['CLAUDE.md', 'guides/**'],
   
   head: [
     ['link', { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16.png' }],
@@ -46,36 +48,6 @@ export default defineConfig({
     socialLinks: [
       { icon: 'github', link: 'https://github.com/ruanyf/weekly' }
     ],
-
-    // 由于文章数量太多（379篇），本地搜索性能较差
-    // 已暂时禁用，建议使用浏览器的页面内搜索（Ctrl+F / Cmd+F）
-    // 或考虑集成 Algolia DocSearch (https://docsearch.algolia.com/)
-    
-    /*
-    search: {
-      provider: 'local',
-      options: {
-        locales: {
-          root: {
-            translations: {
-              button: {
-                buttonText: '搜索文档',
-                buttonAriaLabel: '搜索文档'
-              },
-              modal: {
-                noResultsText: '无法找到相关结果',
-                resetButtonTitle: '清除查询条件',
-                footer: {
-                  selectText: '选择',
-                  navigateText: '切换'
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    */
 
     footer: {
       message: '基于 MIT 许可发布',
@@ -114,7 +86,7 @@ export default defineConfig({
   ignoreDeadLinks: true,
 
   sitemap: {
-    hostname: 'https://your-domain.com'
+    hostname: siteUrl
   },
 
   markdown: {
